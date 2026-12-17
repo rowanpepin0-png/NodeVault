@@ -1,3 +1,4 @@
+
 name: Build NodeVault Android APK
 
 on:
@@ -12,7 +13,7 @@ jobs:
   build-apk:
     runs-on: ubuntu-latest
     steps:
-            - name: Checkout source
+      - name: Checkout source
         uses: actions/checkout@v4
 
       - name: Set up Node.js
