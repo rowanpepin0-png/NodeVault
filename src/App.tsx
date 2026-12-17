@@ -1,7 +1,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ReactFlow, Controls, MiniMap, addEdge,
+  ReactFlow, Controls, MiniMap, Background, BackgroundVariant, addEdge,
   useEdgesState, useNodesState,
   type Connection, type Edge, type Node
 } from '@xyflow/react';
@@ -19,19 +19,19 @@ const starterNodes: VaultNode[] = [
     id: 'mail',
     type: 'default',
     position: { x: 90, y: 120 },
-    data: { title: 'Mon adresse e-mail', content: 'exemple@mail.com', kind: 'E-mail' }
+    data: { title: 'Mon adresse e-mail', label: 'Mon adresse e-mail', content: 'exemple@mail.com', kind: 'E-mail' }
   },
   {
     id: 'service',
     type: 'default',
     position: { x: 410, y: 240 },
-    data: { title: 'Service', content: 'Compte associé', kind: 'Service' }
+    data: { title: 'Service', label: 'Service', content: 'Compte associé', kind: 'Service' }
   },
   {
     id: 'folder',
     type: 'default',
     position: { x: 720, y: 100 },
-    data: { title: 'Documents', content: 'Dossier personnel', kind: 'Dossier' }
+    data: { title: 'Documents', label: 'Documents', content: 'Dossier personnel', kind: 'Dossier' }
   }
 ];
 
@@ -59,7 +59,16 @@ export default function App() {
 
   useEffect(() => {
     loadGraph().then(({ nodes: savedNodes, edges: savedEdges }) => {
-      if (savedNodes.length) setNodes(savedNodes);
+      if (savedNodes.length) {
+        const compatibleNodes = savedNodes.map(node => ({
+          ...node,
+          data: {
+            ...node.data,
+            label: node.data.title
+          }
+        }));
+        setNodes(compatibleNodes);
+      }
       if (savedEdges.length || savedNodes.length) setEdges(savedEdges);
     }).catch(() => setStatus('Impossible de lire la base locale.'));
   }, [setNodes, setEdges]);
@@ -82,7 +91,6 @@ export default function App() {
 
   const addNode = () => {
     const id = crypto.randomUUID();
-
     const node: VaultNode = {
       id,
       type: 'default',
@@ -92,6 +100,7 @@ export default function App() {
       },
       data: {
         title: 'Nouveau nœud',
+        label: 'Nouveau nœud',
         content: 'Modifiez ce nœud depuis le panneau de propriétés.',
         kind: 'Note'
       }
@@ -107,7 +116,14 @@ export default function App() {
     setNodes(list =>
       list.map(n =>
         n.id === selected
-          ? { ...n, data: { ...n.data, [field]: value } }
+          ? {
+              ...n,
+              data: {
+                ...n.data,
+                [field]: value,
+                ...(field === 'title' ? { label: value } : {})
+              }
+            }
           : n
       )
     );
@@ -143,7 +159,6 @@ export default function App() {
 
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-
     a.href = url;
     a.download = `nodevault-${new Date().toISOString().slice(0, 10)}.nvault`;
     a.click();
@@ -167,7 +182,6 @@ export default function App() {
         if (payload?.format === 'nodevault-encrypted') {
           const password = window.prompt('Mot de passe du coffre-fort :');
           if (!password) return;
-
           payload = await decryptBackup(payload, password);
         }
 
@@ -184,11 +198,16 @@ export default function App() {
           return;
         }
 
-        setNodes(payload.nodes);
+        const compatibleNodes = payload.nodes.map((node: VaultNode) => ({
+          ...node,
+          data: { ...node.data, label: node.data.title }
+        }));
+
+        setNodes(compatibleNodes);
         setEdges(payload.edges);
         setSelected(null);
 
-        await saveGraph(payload.nodes, payload.edges);
+        await saveGraph(compatibleNodes, payload.edges);
         setStatus('Importation terminée.');
       } catch (error) {
         alert(error instanceof Error ? error.message : 'Importation impossible.');
@@ -222,11 +241,11 @@ export default function App() {
         </div>
 
         <div className="top-actions">
-          <button className="button ghost" onClick={importFile}>
-            <Upload size={16} /> Importer
+          <button className="button ghost" title="Importer" onClick={importFile}>
+            <Upload size={17} /> Importer
           </button>
-          <button className="button ghost" onClick={exportFile}>
-            <Download size={16} /> Exporter
+          <button className="button ghost" title="Exporter" onClick={exportFile}>
+            <Download size={17} /> Exporter
           </button>
           <button className="icon-button" title="Paramètres" onClick={() => setShowSettings(true)}>
             <Settings2 size={19} />
@@ -234,7 +253,7 @@ export default function App() {
         </div>
       </header>
 
-      <section className="workspace">
+      <section className={`workspace ${current ? 'has-inspector' : ''}`}>
         <aside className="sidebar">
           <button className="button primary full" onClick={addNode}>
             <Plus size={17} /> Créer un nœud
@@ -297,6 +316,12 @@ export default function App() {
               fitView
               proOptions={{ hideAttribution: true }}
             >
+              <Background
+                variant={BackgroundVariant.Lines}
+                gap={24}
+                size={1}
+                color="#858b99"
+              />
               <Controls />
               <MiniMap pannable zoomable />
             </ReactFlow>
@@ -308,68 +333,55 @@ export default function App() {
           </div>
         </section>
 
-        <aside className="inspector">
-          {current ? (
-            <>
-              <div className="inspector-head">
-                <div>
-                  <span className="eyebrow">PROPRIÉTÉS</span>
-                  <h2>Modifier le nœud</h2>
-                </div>
-                <button className="icon-button" onClick={() => setSelected(null)}>
-                  <X size={17} />
-                </button>
+        {current && (
+          <aside className="inspector">
+            <div className="inspector-head">
+              <div>
+                <span className="eyebrow">PROPRIÉTÉS</span>
+                <h2>Modifier le nœud</h2>
               </div>
-
-              <label className="field">
-                Titre
-                <input
-                  value={current.data.title}
-                  onChange={e => updateSelected('title', e.target.value)}
-                />
-              </label>
-
-              <label className="field">
-                Type
-                <input
-                  value={current.data.kind}
-                  onChange={e => updateSelected('kind', e.target.value)}
-                />
-              </label>
-
-              <label className="field">
-                Contenu
-                <textarea
-                  rows={7}
-                  value={current.data.content}
-                  onChange={e => updateSelected('content', e.target.value)}
-                />
-              </label>
-
-              <button
-                className="button danger full"
-                onClick={() => {
-                  setNodes(ns => ns.filter(n => n.id !== selected));
-                  setEdges(es => es.filter(e => e.source !== selected && e.target !== selected));
-                  setSelected(null);
-                }}
-              >
-                Supprimer le nœud
-              </button>
-            </>
-          ) : (
-            <div className="empty-inspector">
-              <div className="empty-icon"><FileJson size={24} /></div>
-              <h3>Votre réseau</h3>
-              <p>
-                Sélectionnez un nœud pour modifier ses propriétés, ou créez-en un nouveau.
-              </p>
-              <button className="button primary" onClick={addNode}>
-                <Plus size={16} /> Nouveau nœud
+              <button className="icon-button" onClick={() => setSelected(null)}>
+                <X size={17} />
               </button>
             </div>
-          )}
-        </aside>
+
+            <label className="field">
+              Titre
+              <input
+                value={current.data.title}
+                onChange={e => updateSelected('title', e.target.value)}
+              />
+            </label>
+
+            <label className="field">
+              Type
+              <input
+                value={current.data.kind}
+                onChange={e => updateSelected('kind', e.target.value)}
+              />
+            </label>
+
+            <label className="field">
+              Contenu
+              <textarea
+                rows={5}
+                value={current.data.content}
+                onChange={e => updateSelected('content', e.target.value)}
+              />
+            </label>
+
+            <button
+              className="button danger full"
+              onClick={() => {
+                setNodes(ns => ns.filter(n => n.id !== selected));
+                setEdges(es => es.filter(e => e.source !== selected && e.target !== selected));
+                setSelected(null);
+              }}
+            >
+              Supprimer le nœud
+            </button>
+          </aside>
+        )}
       </section>
 
       {showSettings && (
