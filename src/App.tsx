@@ -356,10 +356,6 @@ export default function App() {
               >
                 Supprimer le nœud
               </button>
-
-              <p className="hint">
-                Pour connecter deux nœuds, faites glisser un point de connexion vers un autre nœud.
-              </p>
             </>
           ) : (
             <div className="empty-inspector">
