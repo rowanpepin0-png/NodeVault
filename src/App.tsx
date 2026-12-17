@@ -1,7 +1,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ReactFlow, Background, BackgroundVariant, Controls, MiniMap, addEdge,
+  ReactFlow, Controls, MiniMap, addEdge,
   useEdgesState, useNodesState,
   type Connection, type Edge, type Node
 } from '@xyflow/react';
@@ -297,12 +297,6 @@ export default function App() {
               fitView
               proOptions={{ hideAttribution: true }}
             >
-              <Background
-                variant={BackgroundVariant.Lines}
-                gap={28}
-                size={1}
-                color={theme === 'minimal-light' ? '#1b1b1b' : undefined}
-              />
               <Controls />
               <MiniMap pannable zoomable />
             </ReactFlow>
