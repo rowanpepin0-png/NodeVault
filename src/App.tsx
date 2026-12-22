@@ -1,13 +1,13 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ReactFlow, Controls, MiniMap, Background, BackgroundVariant, addEdge,
+  ReactFlow, Controls, Background, BackgroundVariant, addEdge,
   useEdgesState, useNodesState,
   type Connection, type Edge, type Node
 } from '@xyflow/react';
 import {
   Plus, Download, Upload, Settings2, Search, LockKeyhole,
-  Network, X, FileJson
+  Network, X
 } from 'lucide-react';
 import { loadGraph, saveGraph, type VaultNode } from './db';
 import { decryptBackup, encryptBackup } from './crypto';
@@ -60,16 +60,15 @@ export default function App() {
   useEffect(() => {
     loadGraph().then(({ nodes: savedNodes, edges: savedEdges }) => {
       if (savedNodes.length) {
-        const compatibleNodes = savedNodes.map(node => ({
+        setNodes(savedNodes.map(node => ({
           ...node,
           data: {
             ...node.data,
             label: node.data.title
           }
-        }));
-        setNodes(compatibleNodes);
+        })));
+        setEdges(savedEdges);
       }
-      if (savedEdges.length || savedNodes.length) setEdges(savedEdges);
     }).catch(() => setStatus('Impossible de lire la base locale.'));
   }, [setNodes, setEdges]);
 
@@ -91,6 +90,7 @@ export default function App() {
 
   const addNode = () => {
     const id = crypto.randomUUID();
+
     const node: VaultNode = {
       id,
       type: 'default',
@@ -101,7 +101,7 @@ export default function App() {
       data: {
         title: 'Nouveau nœud',
         label: 'Nouveau nœud',
-        content: 'Modifiez ce nœud depuis le panneau de propriétés.',
+        content: 'Modifiez ce nœud depuis ses propriétés.',
         kind: 'Note'
       }
     };
@@ -240,25 +240,13 @@ export default function App() {
           </div>
         </div>
 
-        <div className="top-actions">
-          <button className="button ghost" title="Importer" onClick={importFile}>
-            <Upload size={17} /> Importer
-          </button>
-          <button className="button ghost" title="Exporter" onClick={exportFile}>
-            <Download size={17} /> Exporter
-          </button>
-          <button className="icon-button" title="Paramètres" onClick={() => setShowSettings(true)}>
-            <Settings2 size={19} />
-          </button>
-        </div>
+        <button className="button small ghost" onClick={() => setVaultOpen(true)}>
+          <LockKeyhole size={15} /> Coffre-fort
+        </button>
       </header>
 
       <section className={`workspace ${current ? 'has-inspector' : ''}`}>
         <aside className="sidebar">
-          <button className="button primary full" onClick={addNode}>
-            <Plus size={17} /> Créer un nœud
-          </button>
-
           <label className="search">
             <Search size={16} />
             <input
@@ -299,9 +287,6 @@ export default function App() {
               <span className="eyebrow">ESPACE DE TRAVAIL</span>
               <h1>Mon réseau</h1>
             </div>
-            <button className="button small ghost" onClick={() => setVaultOpen(true)}>
-              <LockKeyhole size={15} /> Coffre-fort
-            </button>
           </div>
 
           <div className="canvas">
@@ -323,7 +308,6 @@ export default function App() {
                 color="#858b99"
               />
               <Controls />
-              <MiniMap pannable zoomable />
             </ReactFlow>
           </div>
 
@@ -384,6 +368,22 @@ export default function App() {
         )}
       </section>
 
+      <nav className="action-dock">
+        <button className="dock-button add-node" title="Nouveau nœud" onClick={addNode}>
+          <Plus size={21} />
+          <span>Nouveau</span>
+        </button>
+        <button className="dock-button" title="Importer" onClick={importFile}>
+          <Upload size={20} />
+        </button>
+        <button className="dock-button" title="Exporter" onClick={exportFile}>
+          <Download size={20} />
+        </button>
+        <button className="dock-button" title="Paramètres" onClick={() => setShowSettings(true)}>
+          <Settings2 size={20} />
+        </button>
+      </nav>
+
       {showSettings && (
         <div
           className="modal-backdrop"
@@ -426,13 +426,9 @@ export default function App() {
                 spellCheck={false}
                 value={css}
                 onChange={e => setCss(e.target.value)}
-                placeholder="/* Vos règles CSS */&#10;.topbar { ... }"
+                placeholder="/* Vos règles CSS */"
               />
             </label>
-
-            <p className="hint">
-              Le CSS personnalisé est appliqué à l'interface. Évitez les règles globales qui masquent les commandes.
-            </p>
 
             <button className="button primary full" onClick={() => setShowSettings(false)}>
               Appliquer
@@ -471,8 +467,7 @@ export default function App() {
             <p className="hint">
               L'export chiffré par mot de passe est disponible via le bouton Exporter.
               Le chiffrement intégral de la base locale et le verrouillage à l'ouverture
-              seront ajoutés dans une prochaine étape avant une utilisation comme gestionnaire
-              de mots de passe.
+              restent à développer.
             </p>
 
             <button className="button primary full" onClick={() => setVaultOpen(false)}>
